@@ -125,11 +125,11 @@ def _validate_monthly_brl_price(price: Any, expected_amount: Decimal) -> None:
         )
 
 
-def create_subscription_upgrade_session(db: Session, company: Company, plan_slug: str) -> str:
+def create_subscription_change_session(db: Session, company: Company, plan_slug: str) -> str:
     secret_key = _configured_api_key()
     refresh_subscription_status(db, company)
     if company.subscription_status != SubscriptionStatus.active:
-        raise StripeBillingConflict("Somente assinaturas ativas podem fazer upgrade de plano.")
+        raise StripeBillingConflict("Somente assinaturas ativas podem alterar o plano por esta etapa.")
     if not company.stripe_customer_id or not company.stripe_subscription_id:
         raise StripeBillingConflict("Esta empresa não possui uma assinatura Stripe ativa vinculada.")
 
@@ -140,7 +140,6 @@ def create_subscription_upgrade_session(db: Session, company: Company, plan_slug
     if not target_price_id:
         raise StripeBillingNotConfigured("O preço Stripe deste plano ainda não está configurado.")
 
-    plan_order = {"basic": 0, "intermediate": 1, "advanced": 2, "pro": 3}
     client = StripeClient(secret_key)
     try:
         subscription = client.v1.subscriptions.retrieve(
@@ -150,7 +149,7 @@ def create_subscription_upgrade_session(db: Session, company: Company, plan_slug
         if _object_id(_value(subscription, "customer")) != company.stripe_customer_id:
             raise StripeBillingConflict("A assinatura Stripe não pertence a esta empresa.")
         if _value(subscription, "status") != "active":
-            raise StripeBillingConflict("A assinatura Stripe não está ativa para receber um upgrade.")
+            raise StripeBillingConflict("A assinatura Stripe não está ativa para alterar o plano.")
 
         items = _value(_value(subscription, "items", {}), "data", []) or []
         if len(items) != 1:
@@ -161,8 +160,8 @@ def create_subscription_upgrade_session(db: Session, company: Company, plan_slug
         current_plan_slug = _plan_slug_for_price_id(current_price_id)
         if not current_item_id or current_plan_slug is None:
             raise StripeBillingConflict("Não foi possível identificar o plano atual da assinatura.")
-        if plan_order[plan.slug] <= plan_order[current_plan_slug]:
-            raise StripeBillingConflict("Escolha um plano acima do seu plano atual para fazer upgrade.")
+        if plan.slug == current_plan_slug:
+            raise StripeBillingConflict("Este plano já está ativo para a empresa.")
 
         target_price = client.v1.prices.retrieve(
             target_price_id,
@@ -200,13 +199,18 @@ def create_subscription_upgrade_session(db: Session, company: Company, plan_slug
         raise
     except stripe.StripeError as error:
         raise StripeBillingNotConfigured(
-            "Não foi possível preparar o upgrade. Verifique se o portal Stripe permite troca de planos e inclui este preço."
+            "Não foi possível preparar a alteração. Verifique se o portal Stripe permite troca de planos e inclui este preço."
         ) from error
 
     portal_url = _value(session, "url")
     if not isinstance(portal_url, str) or not portal_url.startswith("https://"):
         raise StripeBillingNotConfigured("O Stripe não retornou um endereço de confirmação válido.")
     return portal_url
+
+
+def create_subscription_upgrade_session(db: Session, company: Company, plan_slug: str) -> str:
+    """Keep the original service entry point for existing callers."""
+    return create_subscription_change_session(db, company, plan_slug)
 
 
 def _plan_slug_for_price_id(price_id: str | None) -> str | None:

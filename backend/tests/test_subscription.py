@@ -34,6 +34,9 @@ from app.schemas.subscription import ManualRenewalCreate
 from app.services import auth as auth_service
 from app.services import password_reset as password_reset_service
 from app.services.company import complete_company_onboarding
+from app.services.plan import FIXED_PLANS
+from app.services.plan import LEGACY_PLAN_SLUGS
+from app.services.plan import PLAN_SLUGS
 from app.services.plan import ensure_fixed_plans
 from app.services.plan import update_plan
 from app.services.subscription import SubscriptionPermissionError
@@ -95,8 +98,8 @@ class FakeDb:
             return self.company
         if model is User and self.user is not None and self.user.id == object_id:
             return self.user
-        if model is Plan and self.scalar_many is not None:
-            for item in self.scalar_many:
+        if model is Plan:
+            for item in [*(self.scalar_many or []), *self.added]:
                 if isinstance(item, Plan) and item.id == object_id:
                     return item
         return None
@@ -104,10 +107,35 @@ class FakeDb:
     def scalar(self, statement):
         if self.scalar_values is not None:
             return self.scalar_values.pop(0)
+        description = statement.column_descriptions[0]
+        entity = description.get("entity")
+        expression = description.get("expr")
+        if getattr(expression, "name", None) in {"count", "sum", "min", "max", "avg"}:
+            return 0
+        if entity is Company:
+            return self.company
+        if entity is User:
+            return self.user
+        if entity is Plan:
+            for item in [*(self.scalar_many or []), *self.added]:
+                if isinstance(item, Plan) and item.slug == "basic":
+                    return item
+            return None
         return self.user
 
     def scalars(self, statement):
-        return self.scalar_many or []
+        values = self.scalar_many or []
+        if statement.column_descriptions[0].get("entity") is not Plan:
+            return values
+
+        plans = [item for item in values if isinstance(item, Plan)]
+        if any("is_active" in str(criterion) for criterion in statement._where_criteria):
+            return [
+                plan
+                for plan in plans
+                if plan.slug in LEGACY_PLAN_SLUGS and plan.is_active
+            ]
+        return [plan for plan in plans if plan.slug in PLAN_SLUGS]
 
 
 class PlanSeedDb:
@@ -128,7 +156,13 @@ class PlanSeedDb:
         pass
 
     def scalars(self, statement):
-        return self.plans
+        if any("is_active" in str(criterion) for criterion in statement._where_criteria):
+            return [
+                plan
+                for plan in self.plans
+                if plan.slug in LEGACY_PLAN_SLUGS and plan.is_active
+            ]
+        return [plan for plan in self.plans if plan.slug in PLAN_SLUGS]
 
 
 def make_company(
@@ -312,7 +346,7 @@ def test_google_token_rejects_unverified_email(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(
         google_auth.google_id_token,
         "verify_oauth2_token",
-        lambda token, request, audience: {
+        lambda token, request, audience, **kwargs: {
             "iss": "https://accounts.google.com",
             "sub": "google-sub",
             "email": "usuario@example.com",
@@ -328,7 +362,7 @@ def test_google_token_rejects_unverified_email(monkeypatch: pytest.MonkeyPatch) 
 def test_google_token_rejects_invalid_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(google_auth.settings, "google_client_id", "client-id")
 
-    def raise_invalid_token(token, request, audience):
+    def raise_invalid_token(token, request, audience, **kwargs):
         raise ValueError("invalid token")
 
     monkeypatch.setattr(
@@ -380,20 +414,35 @@ def make_plan(
     duration_months: int = 1,
     is_active: bool = True,
 ) -> Plan:
-    cycle = BillingCycle(slug)
-    return Plan(
-        id=uuid4(),
-        name={
+    fixed_plan = next((item for item in FIXED_PLANS if item["slug"] == slug), None)
+    if fixed_plan is None:
+        name = {
             "monthly": "Mensal",
             "semiannual": "Semestral",
             "annual": "Anual",
-        }[slug],
+        }[slug]
+        cycle = BillingCycle(slug)
+        features = []
+        ai_daily_limit = None
+        description = None
+    else:
+        name = str(fixed_plan["name"])
+        cycle = fixed_plan["billing_cycle"]
+        duration_months = int(fixed_plan["duration_months"])
+        features = list(fixed_plan["feature_codes"])
+        ai_daily_limit = fixed_plan["ai_daily_limit"]
+        description = str(fixed_plan["description"])
+    return Plan(
+        id=uuid4(),
+        name=name,
         slug=slug,
         billing_cycle=cycle,
         duration_months=duration_months,
         price=price,
+        feature_codes=features,
+        ai_daily_limit=ai_daily_limit,
         is_active=is_active,
-        description=None,
+        description=description,
     )
     user = make_user(company)
     db = FakeDb(company=company, user=user)
@@ -610,7 +659,7 @@ def test_overdue_trial_becomes_pending_payment() -> None:
     )
     db = FakeDb(company=company)
 
-    status = get_subscription_status(db, company)
+    status = get_subscription_status(db, company, include_plan=False)
 
     assert status.status == SubscriptionStatus.pending_payment
     assert not status.is_valid
@@ -684,29 +733,30 @@ def test_platform_admin_manual_renewal_extends_active_period() -> None:
 
 
 def test_plan_seed_is_idempotent_and_preserves_admin_price() -> None:
-    monthly = make_plan(price=Decimal("59.90"))
-    monthly.name = "Plano antigo"
-    monthly.duration_months = 99
-    db = PlanSeedDb([monthly])
+    basic = make_plan(slug="basic", price=Decimal("59.90"))
+    basic.name = "Plano antigo"
+    basic.duration_months = 99
+    db = PlanSeedDb([basic])
 
     plans = ensure_fixed_plans(db)
     plans_again = ensure_fixed_plans(db)
 
-    assert len(plans) == 3
-    assert len(plans_again) == 3
-    assert monthly.name == "Mensal"
-    assert monthly.duration_months == 1
-    assert monthly.price == Decimal("59.90")
+    assert len(plans) == 4
+    assert len(plans_again) == 4
+    assert basic.name == "Básico"
+    assert basic.duration_months == 1
+    assert basic.price == Decimal("59.90")
     assert db.commits == 1
 
 
 def test_admin_can_update_plan_price_status_and_description() -> None:
-    plan = make_plan()
+    plan = make_plan(slug="basic")
     db = FakeDb(
         scalar_many=[
             plan,
-            make_plan(slug="semiannual", duration_months=6),
-            make_plan(slug="annual", duration_months=12),
+            make_plan(slug="intermediate"),
+            make_plan(slug="advanced"),
+            make_plan(slug="pro"),
         ]
     )
 
@@ -922,7 +972,7 @@ def test_admin_client_block_cancel_and_reactivate_actions() -> None:
     assert company.blocked_at is None
     assert canceled.status == SubscriptionStatus.canceled
     assert company.canceled_at is None
-    assert reactivated.status == SubscriptionStatus.pending_payment
+    assert reactivated.status == SubscriptionStatus.trialing
     assert db.commits == 3
 
 
@@ -944,6 +994,10 @@ def test_subscription_status_uses_authenticated_users_company() -> None:
     user = make_user(company)
     db = FakeDb(company=company, user=user)
 
-    status = get_subscription_status(db, db.get(Company, user.company_id))
+    status = get_subscription_status(
+        db,
+        db.get(Company, user.company_id),
+        include_plan=False,
+    )
 
     assert status.company_id == user.company_id

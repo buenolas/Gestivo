@@ -536,9 +536,10 @@ Fluxo esperado ao fazer merge em `main`:
 
 1. Rodar testes criticos do backend.
 2. Puxar variaveis de producao do projeto Vercel da API.
-3. Executar `alembic upgrade head` contra `MIGRATION_DATABASE_URL`.
-4. Confirmar que o banco esta no head com `python -m app.scripts.check_alembic_head`.
-5. Publicar a API com `vercel deploy --prod`, deixando o build Python rodar no ambiente da Vercel.
+3. Validar variaveis obrigatorias da API e do Stripe, incluindo o uso de uma chave Stripe live.
+4. Executar `alembic upgrade head` contra o banco de producao.
+5. Confirmar que o banco esta no head com `python -m app.scripts.check_alembic_head`.
+6. Publicar a API com `vercel deploy --prod`, deixando o build Python rodar no ambiente da Vercel.
 
 Secrets obrigatorios no GitHub:
 

@@ -143,3 +143,7 @@ Renovacoes manuais excepcionais sao feitas por platform_admin e registradas em m
 ### 10.1 Migracoes de producao para o VPS (2026-11-28)
 
 Em producao, as migracoes priorizam `DATABASE_URL` para usar o mesmo PostgreSQL da aplicacao. `MIGRATION_DATABASE_URL` fica como fallback se a URL principal estiver ausente. URLs especificas de provedores anteriores, como `DATABASE_URL_UNPOOLED` e `POSTGRES_URL_NON_POOLING`, nao sobrepoem `DATABASE_URL`.
+
+### 10.2 Comparação e mudança de planos (2026-12-02)
+
+A página pública e a área de assinatura apresentam a comparação a partir do catálogo `/plans`, usando `feature_codes`, preço e limite diário de IA fornecidos pelo backend. O trial dura 30 dias e usa o plano Básico como fallback enquanto a empresa não possui plano contratado. A API continua sendo a autoridade para liberar recursos; a interface mostra quais itens estão incluídos e indica a opção de mudança de plano. Empresas com assinatura Stripe ativa podem solicitar upgrade ou downgrade pelo fluxo hospedado do portal Stripe. A atualização do plano e dos direitos ocorre após a confirmação do webhook. A disponibilidade de cada troca também depende dos preços dos planos estarem configurados no catálogo e no portal Stripe.

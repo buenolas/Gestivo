@@ -21,7 +21,7 @@ STRIPE_PRICE_ID_PRO=
 
 Use a chave secreta do ambiente de teste (ou uma chave restrita de teste com permissões mínimas para ler Prices e criar sessões do Checkout, Customers e Customer Portal). Não cole a chave em conversas, código, `frontend`, `VITE_*` ou arquivos versionados. O `.env` local já está excluído do Git. A chave publicável `pk_test_...` não é usada: o navegador recebe somente a URL HTTPS do Checkout hospedado.
 
-`STRIPE_BILLING_PORTAL_CONFIGURATION_ID` é opcional. Se preenchida, deve ser o ID de uma configuração de Customer Portal do mesmo ambiente das chaves. Configure o portal para permitir consulta de faturas, atualização do meio de pagamento e troca de assinatura. No catálogo de produtos do portal, inclua os quatro preços mensais configurados nas variáveis `STRIPE_PRICE_ID_BASIC`, `STRIPE_PRICE_ID_INTERMEDIATE`, `STRIPE_PRICE_ID_ADVANCED` e `STRIPE_PRICE_ID_PRO`; isso permite que a confirmação de upgrade mostre o preço e a cobrança antes de o cliente aceitar.
+`STRIPE_BILLING_PORTAL_CONFIGURATION_ID` pode ser omitida somente quando a configuração padrão do Customer Portal já permite consulta de faturas, atualização do meio de pagamento e troca de assinatura. Se preenchida, deve apontar para uma configuração do mesmo ambiente das chaves. No catálogo de produtos do portal, inclua os quatro preços mensais configurados nas variáveis `STRIPE_PRICE_ID_BASIC`, `STRIPE_PRICE_ID_INTERMEDIATE`, `STRIPE_PRICE_ID_ADVANCED` e `STRIPE_PRICE_ID_PRO`; isso permite que a confirmação de upgrade mostre o preço e a cobrança antes de o cliente aceitar.
 
 Os Price IDs são específicos do ambiente Stripe. Os IDs de teste não funcionam com uma chave live. Para qualquer ambiente publicado, configure chaves, Prices e segredo de webhook próprios no gerenciador de segredos do backend; nunca envie segredos ao frontend.
 
@@ -68,6 +68,13 @@ Para vincular disputas e alertas Radar à empresa, a chave restrita precisa ter 
 
 Esta implementação não configura Stripe Tax nem `automatic_tax`; confirme a forma de apurar e recolher tributos aplicáveis antes de cobrar clientes. Revise também as responsabilidades fiscais junto ao contador da empresa.
 
-Antes de considerar a integração pronta para produção, adicione os três eventos de risco ao destino live e defina quem acompanha a fila de revisão. O código registra os sinais e permite marcá-los como revisados, mas não prepara evidências nem executa reembolsos ou outras decisões automáticas de risco.
+### Estado verificado em 2026-12-02
+
+- O catálogo live mostra os quatro produtos Gestivo ativos, com preços recorrentes mensais em BRL de R$ 10,90, R$ 21,90, R$ 29,90 e R$ 39,90.
+- O destino `Gestivo produção` está ativo em `https://gestao-financeira-api-six.vercel.app/webhooks/stripe` e recebe os 11 eventos documentados, incluindo os três eventos de risco.
+- O painel do Stripe mostrou zero entregas de webhook na semana consultada. O destino está cadastrado, mas ainda falta confirmar o processamento ponta a ponta com uma assinatura de teste.
+- A configuração padrão do Customer Portal foi confirmada com troca de planos habilitada e os quatro preços mensais incluídos. `STRIPE_BILLING_PORTAL_CONFIGURATION_ID` pode ficar vazio se a API usar essa configuração padrão; ainda não foi possível verificar se a Vercel define um ID que a sobrescreva.
+
+Defina também quem acompanha a fila de revisão de risco. O código registra os sinais e permite marcá-los como revisados, mas não prepara evidências nem executa reembolsos ou outras decisões automáticas de risco.
 
 Faça primeiro a configuração e validação no ambiente de teste. Este trabalho não publica alterações nem grava credenciais Stripe na conta.

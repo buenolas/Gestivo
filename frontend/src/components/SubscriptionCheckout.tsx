@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../api";
 import type { Plan } from "../types";
-import { Button } from "@/components/ui/button";
+import { PlanActionButton, PlanComparison } from "./PlanComparison";
 
 type Props = {
   canManage: boolean;
@@ -45,39 +45,22 @@ export function SubscriptionCheckout({ canManage, trialActive = false }: Props) 
       )}
 
       {plans.data && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {plans.data.map((plan) => (
-            <article key={plan.id} className="flex flex-col rounded-lg border border-line bg-white p-4">
-              <div className="flex-1">
-                <h4 className="font-bold text-ink">{plan.name}</h4>
-                {plan.description && <p className="mt-1 text-sm leading-5 text-muted">{plan.description}</p>}
-                <p className="mt-4 text-xl font-bold text-accent">
-                  {formatBRL(plan.price)} <span className="text-sm font-medium text-muted">/ mês</span>
-                </p>
-              </div>
-              <Button
-                className="mt-4 w-full"
-                variant="premium"
-                disabled={!canManage || checkout.isPending}
-                onClick={() => checkout.mutate(plan.slug)}
-              >
-                {checkout.isPending
-                  ? "Abrindo Checkout..."
-                  : trialActive
-                    ? `Assinar ${plan.name} agora`
-                    : `Assinar ${plan.name}`}
-              </Button>
-            </article>
-          ))}
-        </div>
+        <PlanComparison
+          plans={plans.data}
+          renderAction={(plan) => (
+            <PlanActionButton
+              disabled={!canManage || checkout.isPending}
+              onClick={() => checkout.mutate(plan.slug)}
+            >
+              {checkout.isPending
+                ? "Abrindo Checkout..."
+                : trialActive
+                  ? `Assinar ${plan.name}`
+                  : `Escolher ${plan.name}`}
+            </PlanActionButton>
+          )}
+        />
       )}
     </section>
   );
-}
-
-function formatBRL(value: string) {
-  const [wholePart, fractionalPart = "00"] = value.split(".");
-  const whole = wholePart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  const fraction = fractionalPart.slice(0, 2).padEnd(2, "0");
-  return `R$ ${whole},${fraction}`;
 }

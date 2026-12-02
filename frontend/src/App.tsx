@@ -44,6 +44,7 @@ import { CompanyUsersPage } from "./pages/CompanyUsersPage";
 import { FinancialAssistantPage } from "./pages/FinancialAssistantPage";
 import { SubscriptionPage } from "./pages/SubscriptionPage";
 import { SubscriptionCheckout } from "./components/SubscriptionCheckout";
+import { PlanComparison } from "./components/PlanComparison";
 import { brandAssets } from "./assets/brand";
 import { currencyInputToDecimal, formatCurrencyInput } from "./format";
 import { Badge } from "@/components/ui/badge";
@@ -192,12 +193,22 @@ function BrandLogo({ compact = false, variant = "primary" }: { compact?: boolean
 
 function LoginScreen({ onAuthenticated }: { onAuthenticated: (token: string) => void }) {
   const queryClient = useQueryClient();
+  const publicPlans = useQuery({
+    queryKey: ["public-plans"],
+    queryFn: () => apiFetch<Plan[]>("/plans"),
+  });
   const [mode, setMode] = useState<"login" | "register" | "forgot-password">("login");
   const [resetStep, setResetStep] = useState<"request" | "confirm">("request");
   const [resetMessage, setResetMessage] = useState("");
   const [googleReady, setGoogleReady] = useState(false);
   const [form, setForm] = useState({ email: "", password: "" });
   const [passwordResetForm, setPasswordResetForm] = useState({ code: "", new_password: "" });
+
+  useEffect(() => {
+    if (window.location.hash === "#planos") {
+      document.getElementById("planos")?.scrollIntoView();
+    }
+  }, []);
 
   const login = useMutation({
     mutationFn: async () =>
@@ -342,6 +353,7 @@ function LoginScreen({ onAuthenticated }: { onAuthenticated: (token: string) => 
         <nav aria-label="Navegação principal" className="order-last flex w-full items-center justify-between gap-3 text-xs font-medium text-slate-600 sm:justify-start sm:gap-6 sm:text-sm md:order-none md:w-auto md:gap-8">
           <a className="hover:text-ink" href="#recursos">O que você encontra</a>
           <a className="hover:text-ink" href="#assistente">Assistente financeiro</a>
+          <a className="hover:text-ink" href="#planos">Planos</a>
         </nav>
         <div className="flex items-center gap-2 sm:gap-3">
           <a className="whitespace-nowrap text-xs font-semibold text-ink hover:text-emerald-700 sm:text-sm" href="#acesso" onClick={() => switchMode("login")}>Entrar</a>
@@ -371,6 +383,26 @@ function LoginScreen({ onAuthenticated }: { onAuthenticated: (token: string) => 
       <section id="recursos" className="bg-white px-6 py-20 lg:px-10 lg:py-28"><div className="mx-auto max-w-7xl"><p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-600">Tudo em perspectiva</p><div className="mt-4 grid gap-6 md:grid-cols-2"><h2 className="max-w-xl text-4xl font-bold tracking-tight sm:text-5xl">Mais controle para o presente. Mais confiança para o futuro.</h2><p className="max-w-lg self-start text-lg leading-8 text-slate-500">O Gestivo reúne as informações financeiras da sua empresa em um lugar simples de acompanhar.</p></div><div className="mt-14 grid gap-5 md:grid-cols-3">{[[LayoutDashboard, "Uma visão clara do caixa", "Acompanhe entradas, saídas, saldo e resultados em um painel visual."], [ReceiptText, "Contas sob controle", "Organize lançamentos, compromissos a pagar e valores a receber."], [FileSpreadsheet, "Sua planilha tem lugar aqui", "Importe dados em CSV ou XLSX e comece com as informações que você já tem."]].map(([Icon, title, description]) => { const FeatureIcon = Icon as typeof LayoutDashboard; return <article key={title as string} className="rounded-2xl border border-slate-100 bg-[#f8faf9] p-7"><FeatureIcon className="h-6 w-6 text-emerald-600" /><h3 className="mt-8 text-xl font-bold">{title as string}</h3><p className="mt-3 text-sm leading-7 text-slate-500">{description as string}</p></article>; })}</div></div></section>
 
       <section id="assistente" className="bg-ink px-6 py-20 text-white lg:px-10 lg:py-28"><div className="mx-auto grid max-w-7xl items-center gap-12 md:grid-cols-2"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">Inteligência para suas decisões</p><h2 className="mt-5 max-w-xl text-4xl font-bold tracking-tight sm:text-5xl">Converse com os números do seu negócio.</h2><p className="mt-6 max-w-lg text-lg leading-8 text-slate-300">O assistente financeiro com IA ajuda você a entender suas movimentações, receitas e despesas com perguntas em linguagem simples.</p><p className="mt-5 text-sm text-slate-400">Disponibilidade e limites conforme o plano contratado.</p></div><div className="rounded-2xl border border-white/10 bg-white/5 p-6 sm:p-8"><div className="flex items-center gap-3 text-sm font-semibold"><Sparkles className="h-5 w-5 text-emerald-300" /> Assistente financeiro</div><div className="ml-auto mt-8 max-w-sm rounded-2xl rounded-br-sm bg-white/10 p-4 text-sm leading-6">Onde minha empresa mais gastou neste mês?</div><div className="mr-auto mt-4 max-w-sm rounded-2xl rounded-bl-sm bg-emerald-100 p-4 text-sm leading-6 text-emerald-950">Neste mês, suas maiores despesas foram com fornecedores (R$ 8.400), seguidas de salários (R$ 5.200) e aluguel (R$ 2.000). Fornecedores representam cerca de 46% das saídas. Vale acompanhar essa categoria para identificar oportunidades de economia.</div><p className="mt-5 text-xs text-slate-400">Exemplo ilustrativo</p></div></div></section>
+
+      <section id="planos" className="bg-[#f7f9f7] px-6 py-20 lg:px-10 lg:py-28">
+        <div className="mx-auto max-w-7xl space-y-8">
+          <div className="max-w-3xl">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-600">Planos e recursos</p>
+            <h2 className="mt-4 text-4xl font-bold tracking-tight sm:text-5xl">Escolha com clareza o que sua empresa precisa.</h2>
+            <p className="mt-4 text-lg leading-8 text-slate-600">Compare os recursos e os limites do assistente antes de criar sua conta. O teste gratuito dura 30 dias e começa com os recursos do plano Básico.</p>
+          </div>
+          {publicPlans.isLoading && <p className="text-sm text-muted">Carregando planos...</p>}
+          {publicPlans.isError && <p className="alert-error">{publicPlans.error.message}</p>}
+          {publicPlans.data && <PlanComparison plans={publicPlans.data} />}
+          <a
+            className="inline-flex rounded-full bg-ink px-6 py-3 text-sm font-semibold text-white hover:bg-slate-700"
+            href="#acesso"
+            onClick={() => switchMode("register")}
+          >
+            Criar conta e começar o teste
+          </a>
+        </div>
+      </section>
 
       <section id="acesso" className="grid w-full overflow-hidden bg-ink text-white lg:grid-cols-[1.2fr_1fr]">
         <div className="relative flex min-w-0 min-h-[420px] flex-col justify-between overflow-hidden bg-ink p-6 text-white sm:p-8 md:p-12 lg:min-h-[560px]">
