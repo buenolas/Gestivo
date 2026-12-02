@@ -45,3 +45,5 @@ jobs:
           tests/test_dashboard.py
           tests/test_import_batches.py
           tests/test_exports.py
+          tests/test_subscription.py
+          tests/test_plan_entitlements.py

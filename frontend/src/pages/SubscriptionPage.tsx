@@ -3,7 +3,7 @@ import { apiFetch } from "../api";
 import { SubscriptionCheckout } from "../components/SubscriptionCheckout";
 import type { Plan, Subscription } from "../types";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { PlanActionButton, PlanComparison } from "../components/PlanComparison";
 
 const planOrder: Record<Plan["slug"], number> = {
   basic: 0,
@@ -22,9 +22,9 @@ export function SubscriptionPage({ subscription, canManage }: Props) {
     queryKey: ["public-plans"],
     queryFn: () => apiFetch<Plan[]>("/plans"),
   });
-  const upgrade = useMutation({
+  const changePlan = useMutation({
     mutationFn: (planSlug: Plan["slug"]) =>
-      apiFetch<{ url: string }>("/subscription/upgrade", {
+      apiFetch<{ url: string }>("/subscription/change-plan", {
         method: "POST",
         body: JSON.stringify({ plan_slug: planSlug }),
       }),
@@ -64,15 +64,14 @@ export function SubscriptionPage({ subscription, canManage }: Props) {
 
   const currentPlan = plans.data?.find((plan) => plan.slug === subscription.plan_slug);
   const currentRank = currentPlan ? planOrder[currentPlan.slug] : -1;
-  const upgradeOptions = (plans.data ?? []).filter((plan) => planOrder[plan.slug] > currentRank);
-  const canUpgrade = canManage && subscription.can_manage_billing && currentRank >= 0;
+  const canChangePlan = canManage && subscription.can_manage_billing && currentRank >= 0;
 
   return (
     <section className="space-y-5">
       <header>
         <p className="text-xs font-semibold uppercase tracking-wide text-accent">CONTA E COBRANÇA</p>
         <h2 className="section-title">Planos e assinatura</h2>
-        <p className="section-subtitle">Consulte seu plano e escolha outro nível quando precisar de mais recursos.</p>
+        <p className="section-subtitle">Compare os recursos incluídos e escolha o plano que atende à sua empresa.</p>
       </header>
 
       <section className="panel space-y-4">
@@ -99,50 +98,37 @@ export function SubscriptionPage({ subscription, canManage }: Props) {
 
       <section className="space-y-3">
         <div>
-          <h3 className="panel-title">Faça upgrade</h3>
+          <h3 className="panel-title">Compare os planos</h3>
           <p className="mt-1 text-sm leading-6 text-muted">
-            A alteração será apresentada para confirmação no Stripe. O Gestivo atualiza os recursos após receber a confirmação da assinatura.
+            A alteração será confirmada no Stripe. O Gestivo atualiza os recursos após receber a confirmação da assinatura.
           </p>
         </div>
 
         {plans.isLoading && <p className="text-sm text-muted">Carregando planos...</p>}
         {plans.isError && <p className="alert-error">{plans.error.message}</p>}
-        {upgrade.error && <p className="alert-error">{upgrade.error.message}</p>}
-        {!canUpgrade && (
+        {changePlan.error && <p className="alert-error">{changePlan.error.message}</p>}
+        {!canChangePlan && (
           <p className="rounded-md border border-line bg-white p-3 text-sm text-muted">
             {canManage
               ? "Não foi possível identificar o vínculo de cobrança Stripe desta assinatura. Entre em contato com o suporte para continuar."
               : "Apenas o administrador da empresa pode alterar o plano."}
           </p>
         )}
-        {plans.data && upgradeOptions.length === 0 && currentRank >= 0 && (
-          <p className="rounded-md border border-line bg-white p-4 text-sm text-muted">
-            Você já está no plano mais completo disponível.
-          </p>
-        )}
-        {upgradeOptions.length > 0 && (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {upgradeOptions.map((plan) => (
-              <article key={plan.id} className="flex flex-col rounded-lg border border-line bg-white p-4">
-                <div className="flex-1">
-                  <h4 className="font-bold text-ink">{plan.name}</h4>
-                  <p className="mt-2 text-sm leading-5 text-muted">{plan.description}</p>
-                  <p className="mt-4 text-xl font-bold text-accent">
-                    {formatBRL(plan.price)} <span className="text-sm font-medium text-muted">/ mês</span>
-                  </p>
-                  <p className="mt-2 text-xs text-muted">{aiLimitText(plan.ai_daily_limit)}</p>
-                </div>
-                <Button
-                  className="mt-4 w-full"
-                  variant="premium"
-                  disabled={!canUpgrade || upgrade.isPending}
-                  onClick={() => upgrade.mutate(plan.slug)}
-                >
-                  {upgrade.isPending ? "Abrindo confirmação..." : `Fazer upgrade para ${plan.name}`}
-                </Button>
-              </article>
-            ))}
-          </div>
+        {plans.data && (
+          <PlanComparison
+            plans={plans.data}
+            currentPlanSlug={subscription.plan_slug}
+            renderAction={(plan) => plan.slug === subscription.plan_slug ? (
+              <PlanActionButton disabled onClick={() => undefined}>Plano atual</PlanActionButton>
+            ) : (
+              <PlanActionButton
+                disabled={!canChangePlan || changePlan.isPending}
+                onClick={() => changePlan.mutate(plan.slug)}
+              >
+                {changePlan.isPending ? "Abrindo confirmação..." : `Mudar para ${plan.name}`}
+              </PlanActionButton>
+            )}
+          />
         )}
       </section>
     </section>
@@ -158,12 +144,6 @@ function subscriptionStatusLabel(status: Subscription["status"]) {
     blocked: "Bloqueada",
   };
   return labels[status];
-}
-
-function aiLimitText(limit: number | null) {
-  if (limit === null) return "Assistente financeiro sem limite diário";
-  if (limit === 0) return "Sem acesso ao assistente financeiro";
-  return `${limit} ${limit === 1 ? "interação" : "interações"} com a IA por dia`;
 }
 
 function formatDate(value: string) {

@@ -2,6 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+.plan-comparison {
+  container-type: inline-size;
+}
+
+.plan-comparison-mobile {
+  display: grid;
+  gap: 12px;
+}
+
+.plan-comparison-table {
+  display: none;
+}
+
+@container (min-width: 760px) {
+  .plan-comparison-mobile {
+    display: none;
+  }
+
+  .plan-comparison-table {
+    display: block;
+  }
+}
+
 :root {
   color: #111827;
   background: #f8fafc;

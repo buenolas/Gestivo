@@ -61,5 +61,35 @@ jobs:
       - name: Pull Vercel production environment
         run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
 
+      - name: Validate frontend production API URL
+        shell: bash
+        run: |
+          node <<'JS'
+          const fs = require("node:fs");
+          const path = ".vercel/.env.production.local";
+          if (!fs.existsSync(path)) {
+            console.error("Vercel production environment file was not created by vercel pull.");
+            process.exit(1);
+          }
+
+          const contents = fs.readFileSync(path, "utf8");
+          const entry = contents.match(/^VITE_API_URL=(.*)$/m);
+          const apiUrl = entry?.[1].trim().replace(/^(["'])(.*)\1$/, "$2");
+          if (!apiUrl) {
+            console.error("VITE_API_URL is required in the Vercel production environment.");
+            process.exit(1);
+          }
+
+          try {
+            const parsed = new URL(apiUrl);
+            if (parsed.protocol !== "https:" || ["localhost", "127.0.0.1"].includes(parsed.hostname)) {
+              throw new Error();
+            }
+          } catch {
+            console.error("VITE_API_URL must be a valid HTTPS production URL.");
+            process.exit(1);
+          }
+          JS
+
       - name: Deploy frontend to Vercel production
         run: vercel deploy --prod --yes --token="$VERCEL_TOKEN"

@@ -26,7 +26,7 @@ from app.services.stripe_billing import StripeBillingConflict
 from app.services.stripe_billing import StripeBillingNotConfigured
 from app.services.stripe_billing import create_billing_portal_session
 from app.services.stripe_billing import create_checkout_session
-from app.services.stripe_billing import create_subscription_upgrade_session
+from app.services.stripe_billing import create_subscription_change_session
 from app.services.stripe_billing import process_stripe_event
 
 router = APIRouter(tags=["stripe-billing"])
@@ -120,8 +120,9 @@ def start_subscription_checkout(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)) from error
 
 
-@router.post("/subscription/upgrade", response_model=HostedSessionResponse)
-def start_subscription_upgrade(
+@router.post("/subscription/upgrade", response_model=HostedSessionResponse, include_in_schema=False)
+@router.post("/subscription/change-plan", response_model=HostedSessionResponse)
+def start_subscription_plan_change(
     upgrade_in: SubscriptionUpgradeCreate,
     current_user: User = Depends(require_company_admin_account),
     db: Session = Depends(get_db),
@@ -139,7 +140,7 @@ def start_subscription_upgrade(
 
     try:
         return HostedSessionResponse(
-            url=create_subscription_upgrade_session(db, company, upgrade_in.plan_slug)
+            url=create_subscription_change_session(db, company, upgrade_in.plan_slug)
         )
     except StripeBillingConflict as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
