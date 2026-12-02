@@ -35,6 +35,8 @@ from app.services import auth as auth_service
 from app.services import password_reset as password_reset_service
 from app.services.company import complete_company_onboarding
 from app.services.plan import FIXED_PLANS
+from app.services.plan import LEGACY_PLAN_SLUGS
+from app.services.plan import PLAN_SLUGS
 from app.services.plan import ensure_fixed_plans
 from app.services.plan import update_plan
 from app.services.subscription import SubscriptionPermissionError
@@ -122,7 +124,18 @@ class FakeDb:
         return self.user
 
     def scalars(self, statement):
-        return self.scalar_many or []
+        values = self.scalar_many or []
+        if statement.column_descriptions[0].get("entity") is not Plan:
+            return values
+
+        plans = [item for item in values if isinstance(item, Plan)]
+        if any("is_active" in str(criterion) for criterion in statement._where_criteria):
+            return [
+                plan
+                for plan in plans
+                if plan.slug in LEGACY_PLAN_SLUGS and plan.is_active
+            ]
+        return [plan for plan in plans if plan.slug in PLAN_SLUGS]
 
 
 class PlanSeedDb:
@@ -143,7 +156,13 @@ class PlanSeedDb:
         pass
 
     def scalars(self, statement):
-        return self.plans
+        if any("is_active" in str(criterion) for criterion in statement._where_criteria):
+            return [
+                plan
+                for plan in self.plans
+                if plan.slug in LEGACY_PLAN_SLUGS and plan.is_active
+            ]
+        return [plan for plan in self.plans if plan.slug in PLAN_SLUGS]
 
 
 def make_company(
