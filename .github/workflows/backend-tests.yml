@@ -41,6 +41,7 @@ jobs:
         run: >
           python -m pytest
           tests/test_deployment.py
+          tests/test_vercel_build.py
           tests/test_financial_transactions.py
           tests/test_dashboard.py
           tests/test_import_batches.py
