@@ -35,6 +35,10 @@ A tela Lancamentos e seu CSV incluem registros manuais, importacoes e despesas s
 
 As regras de acesso por empresa, assinatura e precisao monetaria continuam obrigatorias durante a evolucao do produto.
 
+### Assistente financeiro no WhatsApp
+
+O SCRUM-8 aprova o desenvolvimento da frente financeira para o gestor: consultas autorizadas e proposta de lançamento com confirmação explícita antes de gravar. Atendimento a clientes via CRM no canal segue em avaliação. O [plano técnico](docs/SCRUM-8-WHATSAPP-FINANCEIRO.md) distingue a preparação local da proposta das próximas etapas de vínculo, confirmação, idempotência e homologação.
+
 ### CRM e relacionamento comercial
 
 CRM passa a ser uma frente central do Gestivo, junto com gestao financeira. A base atual inclui Contrapartes, apresentadas como uma lista unificada de pessoas e empresas relacionada aos lancamentos.
