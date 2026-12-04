@@ -194,6 +194,7 @@ def test_export_endpoint_passes_authenticated_user_and_filters(monkeypatch) -> N
         employee_id=uuid4(),
         payment_method=FinancialTransactionPaymentMethod.pix,
         source="manual",
+        ledger_only=True,
         start_date=date(2026, 5, 1),
         end_date=date(2026, 5, 31),
         search="aluguel",
@@ -210,6 +211,7 @@ def test_export_endpoint_passes_authenticated_user_and_filters(monkeypatch) -> N
     assert captured["employee_id"] is not None
     assert captured["payment_method"] == FinancialTransactionPaymentMethod.pix
     assert captured["source"] == "manual"
+    assert captured["ledger_only"] is True
     assert captured["start_date"] == date(2026, 5, 1)
     assert captured["end_date"] == date(2026, 5, 31)
     assert captured["search"] == "aluguel"

@@ -32,6 +32,7 @@ def export_financial_transactions_csv(
     start_date: date | None = None,
     end_date: date | None = None,
     search: str | None = None,
+    ledger_only: bool = False,
 ) -> bytes:
     transactions = list_financial_transactions(
         db=db,
@@ -43,6 +44,7 @@ def export_financial_transactions_csv(
         employee_id=employee_id,
         payment_method=payment_method,
         source=source,
+        ledger_only=ledger_only,
         start_date=start_date,
         end_date=end_date,
         search=search,

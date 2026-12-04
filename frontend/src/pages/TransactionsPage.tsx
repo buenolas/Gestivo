@@ -60,7 +60,7 @@ export function TransactionsPage({ canManageAll = true }: { canManageAll?: boole
   const [settlingTransaction, setSettlingTransaction] = useState<Transaction | null>(null);
   const [settlePaymentMethod, setSettlePaymentMethod] = useState("");
 
-  const query = new URLSearchParams({ source: "manual" });
+  const query = new URLSearchParams({ ledger_only: "true" });
   if (filters.type) query.set("type", filters.type);
   if (filters.status) query.set("status", filters.status);
   if (filters.category_id) query.set("category_id", filters.category_id);
