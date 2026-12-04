@@ -4,6 +4,7 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import File
 from fastapi import HTTPException
+from fastapi import Query
 from fastapi import UploadFile
 from fastapi import Response
 from fastapi import status
@@ -17,6 +18,7 @@ from app.models.user import User
 from app.schemas.import_batch import ImportColumnMapping
 from app.schemas.import_batch import ImportBatchResponse
 from app.schemas.import_batch import ImportConfirmationResponse
+from app.schemas.import_batch import ImportHistoryPage
 from app.schemas.import_batch import ImportValidationResponse
 from app.services.import_batch import ImportBatchValidationError
 from app.services.import_batch import CSV_TEMPLATE_FILENAME
@@ -24,6 +26,7 @@ from app.services.import_batch import build_import_template_csv
 from app.services.import_batch import confirm_import_batch
 from app.services.import_batch import create_import_batch
 from app.services.import_batch import get_import_batch
+from app.services.import_batch import list_import_history
 from app.services.import_batch import validate_import_batch
 
 router = APIRouter(
@@ -88,6 +91,16 @@ async def upload_import_file(
         )
     except ImportBatchValidationError as error:
         _raise_validation_error(error)
+
+
+@router.get("", response_model=ImportHistoryPage)
+def list_user_import_history(
+    page: int = Query(default=1, ge=1, le=10000),
+    page_size: int = Query(default=10, ge=1, le=50),
+    current_user: User = Depends(require_company_admin),
+    db: Session = Depends(get_db),
+) -> ImportHistoryPage:
+    return list_import_history(db, current_user, offset=(page - 1) * page_size, limit=page_size)
 
 
 @router.get("/{batch_id}", response_model=ImportBatchResponse)

@@ -73,6 +73,21 @@ class ImportBatchResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ImportHistoryItem(BaseModel):
+    id: UUID
+    filename: str
+    file_type: ImportBatchFileType
+    status: ImportBatchStatus
+    created_at: datetime
+    confirmed_at: datetime | None
+    valid_rows: int | None
+
+
+class ImportHistoryPage(BaseModel):
+    items: list[ImportHistoryItem]
+    has_more: bool
+
+
 class ImportValidationResponse(ImportBatchResponse):
     pass
 

@@ -5,6 +5,7 @@ import io
 import os
 import zipfile
 from uuid import uuid4
+from types import SimpleNamespace
 
 import pytest
 
@@ -29,6 +30,7 @@ from app.services.import_batch import _parse_file
 from app.services.import_batch import build_import_template_csv
 from app.services.import_batch import confirm_import_batch
 from app.services.import_batch import create_import_batch
+from app.services.import_batch import list_import_history
 from app.services.import_batch import ImportBatchValidationError
 from app.services.import_batch import MAX_XLSX_UNCOMPRESSED_BYTES
 
@@ -269,3 +271,31 @@ def test_confirm_import_rejects_invalid_payment_method() -> None:
         confirm_import_batch(db, user, batch)
 
     assert batch.validation_errors[0]["field"] == "payment_method"
+
+
+def test_import_history_is_scoped_paginated_and_omits_spreadsheet_rows() -> None:
+    company = make_company()
+    row = SimpleNamespace(
+        id=uuid4(), filename="vendas.csv", file_type=ImportBatchFileType.csv,
+        status=ImportBatchStatus.confirmed, created_at=datetime.now(UTC),
+        confirmed_at=datetime.now(UTC), summary={"valid_rows": 2, "income_total": "125.50"},
+    )
+
+    class HistoryDb:
+        def execute(self, query):
+            sql = str(query)
+            assert "WHERE import_batches.company_id" in sql
+            assert "ORDER BY import_batches.created_at DESC, import_batches.id DESC" in sql
+            assert "raw_rows" not in sql and "preview_rows" not in sql
+            assert set(query.compile().params.values()) == {company.id, 2, 10}
+            return self
+
+        def all(self):
+            return [row, row]
+
+    result = list_import_history(HistoryDb(), make_user(company), offset=10, limit=1)
+    assert result.has_more is True
+    assert len(result.items) == 1
+    item = result.items[0].model_dump()
+    assert item["filename"] == "vendas.csv" and item["valid_rows"] == 2
+    assert "summary" not in item and "raw_rows" not in item
