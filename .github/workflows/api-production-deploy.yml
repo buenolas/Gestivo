@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     name: Test and deploy API
     runs-on: ubuntu-latest
     env:
@@ -59,6 +60,7 @@ jobs:
         run: >
           python -m pytest
           tests/test_deployment.py
+          tests/test_vercel_build.py
           tests/test_financial_transactions.py
           tests/test_dashboard.py
           tests/test_import_batches.py
@@ -74,90 +76,13 @@ jobs:
       - name: Install Vercel CLI
         run: npm install --global vercel@54.14.2
 
-      - name: Pull Vercel production environment
-        run: |
-          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-
-      - name: Validate production environment and apply database migrations
-        working-directory: backend
-        shell: bash
-        run: |
-          python - <<'PY'
-          import os
-          import subprocess
-          import sys
-          from pathlib import Path
-
-          from dotenv import load_dotenv
-
-          env_file = Path("..") / ".vercel" / ".env.production.local"
-          if not env_file.is_file():
-              print("Vercel production environment file was not created by vercel pull.", file=sys.stderr)
-              raise SystemExit(1)
-
-          load_dotenv(env_file, override=True)
-          os.environ["VERCEL_ENV"] = "production"
-
-          required = (
-              "APP_ENV",
-              "APP_DEBUG",
-              "DATABASE_URL",
-              "MIGRATION_DATABASE_URL",
-              "JWT_SECRET_KEY",
-              "CRON_SECRET",
-              "BACKEND_CORS_ORIGINS",
-              "FRONTEND_URL",
-              "STRIPE_SECRET_KEY",
-              "STRIPE_WEBHOOK_SECRET",
-              "STRIPE_PRICE_ID_BASIC",
-              "STRIPE_PRICE_ID_INTERMEDIATE",
-              "STRIPE_PRICE_ID_ADVANCED",
-              "STRIPE_PRICE_ID_PRO",
-          )
-          missing = [name for name in required if not os.environ.get(name, "").strip()]
-          if missing:
-              print(
-                  "Missing required Vercel production variable(s): " + ", ".join(missing),
-                  file=sys.stderr,
-              )
-              raise SystemExit(1)
-
-          if os.environ["APP_ENV"].strip().lower() != "production":
-              print("APP_ENV must be production for the API deployment.", file=sys.stderr)
-              raise SystemExit(1)
-          if os.environ["APP_DEBUG"].strip().lower() not in {"false", "0", "no"}:
-              print("APP_DEBUG must be false for the API deployment.", file=sys.stderr)
-              raise SystemExit(1)
-          if not os.environ["STRIPE_SECRET_KEY"].strip().startswith(("sk_live_", "rk_live_")):
-              print("STRIPE_SECRET_KEY must be a live Stripe key in production.", file=sys.stderr)
-              raise SystemExit(1)
-          if not os.environ["STRIPE_WEBHOOK_SECRET"].strip().startswith("whsec_"):
-              print("STRIPE_WEBHOOK_SECRET must be a Stripe webhook signing secret.", file=sys.stderr)
-              raise SystemExit(1)
-          for name in (
-              "STRIPE_PRICE_ID_BASIC",
-              "STRIPE_PRICE_ID_INTERMEDIATE",
-              "STRIPE_PRICE_ID_ADVANCED",
-              "STRIPE_PRICE_ID_PRO",
-          ):
-              if not os.environ[name].strip().startswith("price_"):
-                  print(f"{name} must contain a Stripe Price ID.", file=sys.stderr)
-                  raise SystemExit(1)
-
-          for command in (
-              [sys.executable, "-m", "alembic", "upgrade", "head"],
-              [sys.executable, "-m", "app.scripts.check_alembic_head"],
-          ):
-              result = subprocess.run(command, check=False)
-              if result.returncode:
-                  raise SystemExit(result.returncode)
-          PY
-
+      # Production validation and Alembic run inside the existing Vercel
+      # build hook, where Secret values are available without exporting them.
       - name: Deploy API to Vercel production
         id: deploy
         shell: bash
         run: |
-          deployment_output="$(vercel deploy --prod --yes --token="$VERCEL_TOKEN")"
+          deployment_output="$(vercel deploy --prod --yes --build-env GESTIVO_EXPECT_PRODUCTION=1 --token="$VERCEL_TOKEN")"
           printf '%s\n' "$deployment_output"
           deployment_url="$(printf '%s\n' "$deployment_output" | grep -Eo 'https?://[^[:space:]]+|[a-zA-Z0-9.-]+\.vercel\.app' | tail -n 1)"
 

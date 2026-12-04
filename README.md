@@ -535,11 +535,10 @@ codigo novo chegue na Vercel antes de o banco receber as migrations Alembic.
 Fluxo esperado ao fazer merge em `main`:
 
 1. Rodar testes criticos do backend.
-2. Puxar variaveis de producao do projeto Vercel da API.
-3. Validar variaveis obrigatorias da API e do Stripe, incluindo o uso de uma chave Stripe live.
-4. Executar `alembic upgrade head` contra o banco de producao.
-5. Confirmar que o banco esta no head com `python -m app.scripts.check_alembic_head`.
-6. Publicar a API com `vercel deploy --prod`, deixando o build Python rodar no ambiente da Vercel.
+2. Solicitar o build remoto da API na Vercel, sem baixar as variaveis de producao no GitHub.
+3. Durante o build Production, validar as variaveis da API e do Stripe, incluindo o uso de uma chave Stripe live.
+4. No mesmo build, aplicar o Alembic e verificar o head contra o banco da aplicacao (`DATABASE_URL`). Erros impedem a publicacao.
+5. No build Production do frontend, validar a origem HTTPS da API e usar o dominio publico documentado se nao houver override.
 
 Secrets obrigatorios no GitHub:
 
@@ -553,21 +552,22 @@ Variaveis obrigatorias no ambiente Production do projeto Vercel da API:
 - `APP_ENV=production`
 - `APP_DEBUG=false`
 - `DATABASE_URL`
-- `MIGRATION_DATABASE_URL`
 - `JWT_SECRET_KEY`
 - `CRON_SECRET`
 - `BACKEND_CORS_ORIGINS=https://gestivo.bubassoftware.com.br`
 - `FRONTEND_URL=https://gestivo.bubassoftware.com.br`
 
-Variaveis obrigatorias no ambiente Production do projeto Vercel da web:
+Variavel opcional no ambiente Production do projeto Vercel da web:
 
 - `VITE_API_URL=https://gestao-financeira-api-six.vercel.app`
+- Sem override, esse e o endereco publico padrao. Nao configure uma URL de preview, um endereco local ou um segredo nesse campo (o valor e publicado no frontend).
 
 Regras operacionais:
 
 - O arquivo `.env` continua sendo apenas para ambiente local.
 - Nunca versionar segredos reais de producao.
-- Nao fazer deploy manual da API sem antes executar `alembic upgrade head`.
+- Manter as variaveis de sistema da Vercel disponiveis no build (`VERCEL_ENV`). Nao sobrescrever o Build Command da API: o hook definido no `pyproject.toml` valida o ambiente e executa as migracoes apenas em Production.
+- Nao rotacionar segredos existentes para recuperar o deploy sem checar os efeitos em sessoes, cron e Stripe.
 - Desativar o auto-deploy Git da Vercel para o projeto da API em `main`; a API
   deve ser publicada apenas pelo workflow, para evitar corrida entre deploy e
   migration.
