@@ -443,3 +443,12 @@ export type ImportBatch = {
     import_mode: string;
   };
 };
+
+export type ImportHistoryPage = {
+  items: Array<Pick<ImportBatch, "id" | "filename" | "file_type" | "status"> & {
+    created_at: string;
+    confirmed_at: string | null;
+    valid_rows: number | null;
+  }>;
+  has_more: boolean;
+};

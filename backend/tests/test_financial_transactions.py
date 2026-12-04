@@ -146,6 +146,26 @@ def test_employee_transaction_list_is_filtered_by_creator() -> None:
     assert "financial_transactions.created_by" in sql
 
 
+def test_ledger_scope_limits_sources_without_relaxing_employee_permissions() -> None:
+    user = make_employee_user(make_company())
+    db = FakeDb()
+
+    list_financial_transactions(
+        db, user, transaction_type=FinancialTransactionType.expense, ledger_only=True
+    )
+
+    query = db.statements[0].compile(compile_kwargs={"render_postcompile": True})
+    sql = str(query)
+    assert "financial_transactions.source IN (" in sql
+    assert "financial_transactions.deleted_at IS NULL" in sql
+    assert "financial_transactions.company_id" in sql
+    assert "financial_transactions.created_by" in sql
+    assert "financial_transactions.type" in sql
+    assert [value for key, value in query.params.items() if key.startswith("source_")] == [
+        "manual", "import", "employee_salary"
+    ]
+
+
 def test_list_financial_transactions_filters_by_contact_id() -> None:
     company = make_company()
     user = make_user(company)

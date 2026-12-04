@@ -23,6 +23,9 @@ from app.schemas.financial_transaction import FinancialTransactionUpdate
 from app.services.usage_event import record_usage_event
 
 
+LEDGER_TRANSACTION_SOURCES = ("manual", "import", "employee_salary")
+
+
 class FinancialTransactionValidationError(ValueError):
     pass
 
@@ -40,6 +43,7 @@ def list_financial_transactions(
     start_date: date | None = None,
     end_date: date | None = None,
     search: str | None = None,
+    ledger_only: bool = False,
 ) -> list[FinancialTransaction]:
     query = select(FinancialTransaction).where(
         FinancialTransaction.company_id == user.company_id,
@@ -70,6 +74,8 @@ def list_financial_transactions(
         query = query.where(FinancialTransaction.employee_id == employee_id)
     if payment_method is not None:
         query = query.where(FinancialTransaction.payment_method == payment_method)
+    if ledger_only:
+        query = query.where(FinancialTransaction.source.in_(LEDGER_TRANSACTION_SOURCES))
     if source is not None:
         query = query.where(FinancialTransaction.source == source)
     if start_date is not None:

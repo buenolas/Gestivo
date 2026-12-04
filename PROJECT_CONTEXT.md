@@ -31,6 +31,8 @@ Perfis esperados incluem pequenas lojas, clinicas, escritorios, prestadores de s
 
 A plataforma possui fluxos para cadastro de empresa e usuario, autenticacao, assinatura, categorias financeiras, lancamentos, contas a pagar e receber como visoes de lancamentos, dashboard, fluxo de caixa, importacao de planilhas e exportacao de dados.
 
+A tela Lancamentos e seu CSV incluem registros manuais, importacoes e despesas salariais. As origens Fluxo de caixa e Saida de produtos mantem suas telas proprias. Os filtros da tela e da exportacao usam o mesmo escopo.
+
 As regras de acesso por empresa, assinatura e precisao monetaria continuam obrigatorias durante a evolucao do produto.
 
 ### CRM e relacionamento comercial
@@ -58,6 +60,7 @@ O sistema oferece cadastro self-service, trial de 30 dias, controle de acesso po
 A importacao financeira aceita CSV e XLSX de ate 5 MB e cria lancamentos financeiros.
 
 - Seguir as etapas de upload, visualizacao previa, mapeamento, validacao e confirmacao.
+- Mostrar historico paginado de importacoes da empresa e permitir retomar lotes ainda nao confirmados.
 - Nao criar categorias automaticamente.
 - Mapear nome de cliente, fornecedor ou contato para a contraparte do lancamento.
 - Validar valores monetarios com Decimal.

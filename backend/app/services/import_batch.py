@@ -27,6 +27,8 @@ from app.models.import_batch import ImportBatchStatus
 from app.models.user import User
 from app.models.usage_event import UsageEventType
 from app.schemas.import_batch import ImportColumnMapping
+from app.schemas.import_batch import ImportHistoryItem
+from app.schemas.import_batch import ImportHistoryPage
 from app.services.usage_event import record_usage_event
 
 MAX_IMPORT_FILE_SIZE_BYTES = 5 * 1024 * 1024
@@ -96,6 +98,35 @@ def create_import_batch(
     db.commit()
     db.refresh(batch)
     return batch
+
+
+def list_import_history(db: Session, user: User, offset: int, limit: int) -> ImportHistoryPage:
+    rows = db.execute(
+        select(
+            ImportBatch.id,
+            ImportBatch.filename,
+            ImportBatch.file_type,
+            ImportBatch.status,
+            ImportBatch.created_at,
+            ImportBatch.confirmed_at,
+            ImportBatch.summary,
+        )
+        .where(ImportBatch.company_id == user.company_id)
+        .order_by(ImportBatch.created_at.desc(), ImportBatch.id.desc())
+        .offset(offset)
+        .limit(limit + 1)
+    ).all()
+    return ImportHistoryPage(
+        items=[
+            ImportHistoryItem(
+                id=row.id, filename=row.filename, file_type=row.file_type, status=row.status,
+                created_at=row.created_at, confirmed_at=row.confirmed_at,
+                valid_rows=(row.summary or {}).get("valid_rows"),
+            )
+            for row in rows[:limit]
+        ],
+        has_more=len(rows) > limit,
+    )
 
 
 def get_import_batch(
