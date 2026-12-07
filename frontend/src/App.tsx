@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  BookOpen,
   Building2,
   Chrome,
   CircleDollarSign,
@@ -35,6 +36,7 @@ import { CategoriesPage } from "./pages/CategoriesPage";
 import { ContactsPage } from "./pages/ContactsPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 import { ImportsPage } from "./pages/ImportsPage";
+import { UsageGuidePage } from "./pages/UsageGuidePage";
 import { AdminClientsPage } from "./pages/AdminClientsPage";
 import { AdminPlansPage } from "./pages/AdminPlansPage";
 import { AdminFinancialPage } from "./pages/AdminFinancialPage";
@@ -70,7 +72,8 @@ type PageKey =
   | "users"
   | "transactions"
   | "imports"
-  | "plans";
+  | "plans"
+  | "guia-de-uso";
 
 type AdminPageKey = "financial" | "clients" | "plans" | "stripe-risk";
 
@@ -91,6 +94,7 @@ const pages: Array<{
   { key: "users", label: "Usuários", description: "Acesso da empresa", icon: UsersRound },
   { key: "contacts", label: "Contrapartes", description: "Pessoas e empresas", icon: Building2 },
   { key: "plans", label: "Plano e assinatura", description: "Upgrade e cobrança", icon: CreditCard },
+  { key: "guia-de-uso", label: "Guia de Uso", description: "Tutoriais em vídeo", icon: BookOpen },
 ];
 
 const sidebarSections: Array<{
@@ -102,6 +106,7 @@ const sidebarSections: Array<{
   { label: "Operação", pageKeys: ["productOutputs", "imports"] },
   { label: "Administração", pageKeys: ["employees", "users", "contacts"] },
   { label: "Conta", pageKeys: ["plans"] },
+  { label: "Ajuda", pageKeys: ["guia-de-uso"] },
 ];
 
 const financialPages = new Set<PageKey>([
@@ -129,6 +134,7 @@ const pageFeatureCodes: Record<PageKey, string> = {
   transactions: "transactions",
   imports: "imports",
   plans: "",
+  "guia-de-uso": "",
 };
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
@@ -750,7 +756,7 @@ function CompanyShell({ user, onLogout }: { user: User; onLogout: () => void }) 
     () => isAdmin
       ? pages
       : pages.filter((page) =>
-          ["assistant", "cashflow", "productOutputs", "transactions", "categories", "contacts"].includes(page.key),
+          ["assistant", "cashflow", "productOutputs", "transactions", "categories", "contacts", "guia-de-uso"].includes(page.key),
         ),
     [isAdmin],
   );
@@ -797,6 +803,7 @@ function CompanyShell({ user, onLogout }: { user: User; onLogout: () => void }) 
     users: <CompanyUsersPage />,
     transactions: <TransactionsPage canManageAll={isAdmin} />,
     imports: <ImportsPage />,
+    "guia-de-uso": <UsageGuidePage />,
     plans: subscription.data
       ? <SubscriptionPage subscription={subscription.data} canManage={isAdmin} />
       : <div className="screen-state">Verificando assinatura...</div>,

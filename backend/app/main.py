@@ -31,6 +31,7 @@ from app.api.receivables import router as receivables_router
 from app.api.subscriptions import admin_router as subscription_admin_router
 from app.api.subscriptions import router as subscription_router
 from app.api.stripe_billing import router as stripe_billing_router
+from app.api.usage_guide import router as usage_guide_router
 from app.core.config import settings
 from app.db.session import get_db
 from app.services.company_deletion import purge_due_company_deletions
@@ -60,6 +61,7 @@ fastapi_app.include_router(reports_router)
 fastapi_app.include_router(subscription_router)
 fastapi_app.include_router(subscription_admin_router)
 fastapi_app.include_router(stripe_billing_router)
+fastapi_app.include_router(usage_guide_router)
 
 
 @fastapi_app.get("/health")

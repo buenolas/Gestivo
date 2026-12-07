@@ -150,3 +150,9 @@ Em producao, as migracoes priorizam `DATABASE_URL` para usar o mesmo PostgreSQL 
 ### 10.2 Comparação e mudança de planos (2026-12-02)
 
 A página pública e a área de assinatura apresentam a comparação a partir do catálogo `/plans`, usando `feature_codes`, preço e limite diário de IA fornecidos pelo backend. O trial dura 30 dias e usa o plano Básico como fallback enquanto a empresa não possui plano contratado. A API continua sendo a autoridade para liberar recursos; a interface mostra quais itens estão incluídos e indica a opção de mudança de plano. Empresas com assinatura Stripe ativa podem solicitar upgrade ou downgrade pelo fluxo hospedado do portal Stripe. A atualização do plano e dos direitos ocorre após a confirmação do webhook. A disponibilidade de cada troca também depende dos preços dos planos estarem configurados no catálogo e no portal Stripe.
+
+## Guia de Uso do Gestivo (2026-12-07)
+
+- O menu Ajuda → Guia de Uso lista onze tutoriais. Cada aula carrega sob demanda em um player nativo, sem redirecionar ao Drive ou pedir login no Google.
+- A API só libera os vídeos para contas de empresa ativas e verificadas, sem exigir assinatura válida. A resposta não é cacheada e não devolve ID de arquivo, credencial ou URL do provedor.
+- O GitHub não contém os arquivos de vídeo. Enquanto os segredos não estiverem configurados no ambiente do backend, o player informa que o vídeo está indisponível. Consulte o guia operacional abaixo.
