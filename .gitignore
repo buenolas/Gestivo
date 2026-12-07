@@ -31,6 +31,7 @@ build/
 output/
 uploads/
 backend/uploads/
+backend/.local-guide-videos/
 frontend/dist/
 
 secrets/

@@ -58,3 +58,17 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 }
 
 export const apiUrl = API_URL;
+
+export async function apiFetchVideo(path: string, signal: AbortSignal): Promise<Blob> {
+  const token = getToken();
+  if (!token) throw new ApiError("Sua sessão expirou.", 401);
+  const response = await fetch(API_URL + path, {
+    headers: { Authorization: "Bearer " + token },
+    signal,
+    cache: "no-store",
+  });
+  if (!response.ok || response.headers.get("Content-Type")?.split(";")[0] !== "video/mp4") {
+    throw new ApiError("Vídeo indisponível no momento.", response.status);
+  }
+  return response.blob();
+}
